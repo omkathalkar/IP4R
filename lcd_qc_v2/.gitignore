@@ -1,0 +1,5 @@
+outputs/
+New_Data/
+__pycache__/
+*.pyc
+*.pyo

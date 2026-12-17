@@ -1,0 +1,55 @@
+step1:
+  method: "opencv_bezel"   # "opencv_bezel" (no training needed) or "yolo" (optional 1-class lcd_screen model)
+  yolo_weights: ""         # path to 1-class YOLOv8 weights if method == "yolo"
+  yolo_conf: 0.50
+  output_size: [480, 640]  # [width, height] of each normalized LCD crop
+
+  # OpenCV white-remote -> inner-LCD parameters
+  white_thresh: 165        # grayscale threshold to isolate white remote plastic body
+  min_remote_area: 40000   # minimum pixel area of a remote body
+  lcd_dark_thresh: 150     # pixels darker than this inside upper white body belong to bezel/LCD
+  bezel_trim_thresh: 45    # pixels darker than this inside the hole are outer black bezel (trimmed if thick)
+  min_lcd_area: 10000      # minimum pixel area of an LCD glass region
+  pad_px: 4                # small outward padding around inner LCD glass (pixels)
+  stabilize_frames: 10     # median-stabilize bounding boxes over first N valid frames in a video
+
+step2:
+  # Horizontal bands (fraction of cropped LCD height) used to classify display state
+  margin_x: 0.09           # ignore outer left/right border/bezel (9% each side)
+  margin_y: 0.06           # ignore outer top/bottom border/bezel (6% top/bottom)
+  bg_blur_ksize: 35        # morphological close kernel size to estimate local LCD background
+  min_contrast: 7.0        # minimum 99th-percentile (bg - fg) contrast to consider frame non-blank
+  min_allon_total_ink: 0.125 # minimum overall inner-LCD ink fraction for All-ON
+  zone1_allon_min: 0.070   # min active ink fraction in top icon row for All-ON
+  zone4_allon_min: 0.070   # min active ink fraction in lower icon row (E/Lock/TURBO/ion) for All-ON
+  sweep_zone1_max: 0.050   # max zone1 ink fraction during Sweep (top icon row is OFF)
+  sweep_zone4_max: 0.035   # max zone4 ink fraction during Sweep (lower icon row is OFF)
+  min_allon_zones: 4       # at least 4 of 5 horizontal zones must be active for All-ON
+  top_k_allon: 3           # number of sharpest All-ON frames to align & verify per remote
+  frame_stride: 2          # scan every Nth frame in Step 2 (2 = 2x faster, still catches 0.5s bursts)
+
+step3:
+  golden_image: "data/golden_lcd.png"
+  rois_file: "data/rois.yaml"
+  orb_features: 3000
+  ransac_reproj_thresh: 4.0
+  min_matches: 15
+  ecc_iterations: 80
+  min_ecc_cc: 0.70         # minimum alignment correlation to accept a frame
+  bg_blur_ksize: 35        # local LCD background morphological close kernel
+
+  # Per-ROI pass thresholds (brightness-invariant via relative contrast nc_ratio)
+  nc_ratio_min: 0.44       # sample relative contrast / golden relative contrast
+  seg_recall_min: 0.54     # fraction of golden ink pixels active in sample
+  sub_slice_nc_min: 0.36   # minimum relative contrast for each individual digit slice / 7-seg bar
+  sub_slice_recall_min: 0.55
+  norm_ssim_min: 0.25      # contrast-normalized SSIM floor on background-subtracted patches
+
+step4:
+  sweep_ghost_z4_max: 0.06 # fallback zone4 threshold if alignment fails
+  sweep_ghost_min_frames: 2 # fail if any Must-Be-OFF ROI is ghosted in >= N sampled sweep frames
+  ghost_nc_ratio_min: 0.25 # BORDER_REPLICATE local ghost contrast / golden contrast (GOOD <= 0.17, GHOST >= 0.46)
+  ghost_recall_min: 0.25   # fraction of golden icon pixels active (GOOD <= 0.01, GHOST >= 0.67)
+  sweep_sample_count: 6    # number of pre-ALL_ON sweep frames to align & check
+  min_failed_rois_to_fail: 1  # fail remote if >= 1 ROI fails persistently across top-K ALL_ON frames
+
