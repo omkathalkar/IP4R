@@ -29,6 +29,6 @@ COPY scripts/ scripts/
 
 VOLUME ["/app/data/jobs"]
 
-EXPOSE 8084
+EXPOSE 8085
 
-CMD ["python", "-m", "server._main", "--host", "0.0.0.0", "--port", "8084"]
+CMD ["python", "-m", "server._main", "--host", "0.0.0.0", "--port", "8085"]
