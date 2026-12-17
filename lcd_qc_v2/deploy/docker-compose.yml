@@ -1,0 +1,13 @@
+services:
+  lcd-qc-v2-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: ip4r:lcd-qc-v2
+    container_name: lcd_qc_v2_server
+    ports:
+      - "8084:8084"
+    volumes:
+      - ../data/jobs:/app/data/jobs
+      - ../config:/app/config
+    restart: unless-stopped

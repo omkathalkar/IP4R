@@ -1,5 +1,6 @@
 outputs/
 New_Data/
+data/jobs/
 __pycache__/
 *.pyc
 *.pyo
