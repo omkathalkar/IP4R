@@ -36,6 +36,8 @@ step3:
   min_matches: 15
   ecc_iterations: 80
   min_ecc_cc: 0.70         # minimum alignment correlation to accept a frame
+  min_inliers_fallback: 25 # accept strong RANSAC lock even if missing icons lower global ECC
+  min_ecc_fallback: 0.45   # minimum ECC floor when RANSAC inlier lock is present
   bg_blur_ksize: 35        # local LCD background morphological close kernel
 
   # Per-ROI pass thresholds (brightness-invariant via relative contrast nc_ratio)

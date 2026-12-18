@@ -142,6 +142,8 @@ class GoldenInspector:
         self.min_matches = int(s3.get("min_matches", 15))
         self.ecc_iters = int(s3.get("ecc_iterations", 80))
         self.min_ecc_cc = float(s3.get("min_ecc_cc", 0.70))
+        self.min_inliers_fallback = int(s3.get("min_inliers_fallback", 25))
+        self.min_ecc_fallback = float(s3.get("min_ecc_fallback", 0.45))
 
         k = int(s3.get("bg_blur_ksize", 35))
         k = k if k % 2 == 1 else k + 1
@@ -321,9 +323,38 @@ class GoldenInspector:
                 missing.append(f"{prefix}{seg}")
         return missing
 
+    def _homography_is_sane(self, H: np.ndarray | None) -> bool:
+        """Verify warped crop corners stay well-formed and near the golden canvas."""
+        if H is None:
+            return False
+        pts = np.float32([[0, 0], [self.w, 0], [self.w, self.h], [0, self.h]]).reshape(-1, 1, 2)
+        tc = cv2.perspectiveTransform(pts, H).reshape(-1, 2)
+        if not np.all(np.isfinite(tc)):
+            return False
+        xs, ys = tc[:, 0], tc[:, 1]
+        if xs.min() < -0.25 * self.w or xs.max() > 1.25 * self.w:
+            return False
+        if ys.min() < -0.25 * self.h or ys.max() > 1.25 * self.h:
+            return False
+        top_w = float(np.linalg.norm(tc[1] - tc[0]))
+        bot_w = float(np.linalg.norm(tc[2] - tc[3]))
+        left_h = float(np.linalg.norm(tc[3] - tc[0]))
+        right_h = float(np.linalg.norm(tc[2] - tc[1]))
+        if min(top_w, bot_w) < 0.60 * self.w or max(top_w, bot_w) > 1.40 * self.w:
+            return False
+        if min(left_h, right_h) < 0.60 * self.h or max(left_h, right_h) > 1.40 * self.h:
+            return False
+        area = 0.5 * float(np.sum(xs * np.roll(ys, -1) - np.roll(xs, -1) * ys))
+        return area > 0.35 * (self.w * self.h)
+
     def inspect_frame(self, crop_bgr: np.ndarray, frame_idx: int) -> FrameInspection:
         aligned, cc, n_match, n_inl, H, ecc_warp = self.align(crop_bgr)
-        if aligned is None or cc < self.min_ecc_cc:
+        sane_h = self._homography_is_sane(H)
+        geom_locked = sane_h and (
+            cc >= self.min_ecc_cc
+            or (n_inl >= self.min_inliers_fallback and cc >= self.min_ecc_fallback)
+        )
+        if aligned is None or not geom_locked:
             return FrameInspection(
                 frame_idx=frame_idx,
                 aligned_bgr=aligned,
